@@ -1,0 +1,166 @@
+\section{Introduction}
+
+As SAT solvers are increasingly deployed across diverse domains---from verifying safety-critical systems \cite{BCC+99} to 
+solving long-standing mathematical conjectures \cite{HKM16, MLV+03}---the question of 
+trust has become paramount. Modern SAT solvers are remarkably effective, 
+capable of solving instances with millions of variables and clauses that 
+would have been intractable mere decades ago \cite{K15}. Yet this effectiveness 
+comes with a caveat: state-of-the-art solvers are large, highly optimized 
+systems comprising hundreds of thousands of lines of code, making them 
+susceptible to subtle implementation bugs \cite{BLB10}. 
+
+% \replace{To address these concerns, the SAT community has witnessed remarkable 
+% progress over the past two decades in proof-logging techniques. The journey 
+% began with resolution proofs \cite{ZM03}, which, while theoretically sound, were 
+% cumbersome for solvers to produce and expensive to verify. The introduction 
+% of clausal proof formats marked a turning point: RUP (Reverse Unit 
+% Propagation) \cite{GN03,G08} enabled more efficient proof generation, followed by 
+% DRAT (Deletion Resolution Asymmetric Tautology) \cite{WHH14}, which became the de 
+% facto standard for proof certification in the SAT community. More recently, 
+% LRAT (LRAT Resolution Asymmetric Tautology) \cite{CHH+17} has pushed the boundary 
+% further by enabling formally verified proof checking through  \cite{CHH+17}. These advances, 
+% coupled with highly optimized proof checkers \cite{L24} and proof trimming 
+% tools such as \texttt{drat-trim} \cite{WHH14} and \texttt{lrat-trim} \cite{PFB23}, 
+% have made it practical for modern solvers to emit independently verifiable 
+% certificates of unsatisfiability. This ecosystem of proof formats and 
+% checkers has established trust in solver outputs across diverse applications.}
+To address these concerns, the SAT community has made substantial progress over the past two decades in proof-logging techniques. Early work centered on independently checkable resolution proofs \cite{ZM03}, which, while theoretically sound and complete, imposed significant overhead on both proof generation and verification. The introduction of clausal proof formats marked a turning point: RUP (Reverse Unit Propagation) \cite{GN03,G08} reduced the burden on solvers by allowing them to emit proofs without explicit resolution chains, and DRAT (Deletion Resolution Asymmetric Tautology) \cite{WHH14} extended this approach with clause deletion information, becoming the de facto standard for proof certification. More recently, LRAT (Linear Resolution Asymmetric Tautology)~\cite{CHH+17} pushed 
+the boundary further by enabling efficient, formally verified proof checking. 
+These advances, coupled with highly optimized proof checkers~\cite{L24} and proof 
+trimming tools such as \texttt{drat-trim}~\cite{WHH14} and 
+\texttt{lrat-trim}~\cite{PFB23}, have made it practical for solvers to emit 
+independently checkable certificates of unsatisfiability. This ecosystem of proof formats and checkers has established trust in solver outputs across diverse applications.
+
+However, proof verification requires complete disclosure of the underlying proof, 
+exposing the very witness the prover may wish to protect. This barrier 
+increasingly prevents adoption in privacy-sensitive settings. Consider a proprietary SAT solver whose competitive advantage lies 
+in carefully tuned heuristics---the proof itself may reveal the decision 
+sequence and branching patterns that encode years of engineering effort. In 
+industrial verification workflows, the unsatisfiability proof of a formula 
+encoding a system's specification might leak sensitive architectural details 
+or security properties that the vendor wishes to protect. 
+% Looking toward 
+% commercial applications, one can envision scenarios where a verification 
+% service might offer tiered access: a user first receives zero-knowledge 
+% confirmation that their system is safe (the formula is unsatisfiable), then 
+% pays for access to an unsatisfiable core. In all these settings, the proof---while establishing 
+% correctness---reveals substantially more information than necessary for the 
+% verification task at hand.
+
+% {However, proof-based verification comes with a fundamental limitation: it requires full disclosure of the proof. This significantly restricts deployment in a growing range of privacy-sensitive settings. A proprietary solver's proof may expose the decision sequence and branching patterns that reflect years of engineering effort. In industrial verification, a proof that a formula encoding a system's specification is unsatisfiable can leak architectural details or security properties the vendor wishes to protect. Even in commercial settings, full disclosure forecloses natural business models---for instance, a verification service that first provides zero-knowledge confirmation of unsatisfiability and then offers paid access to an unsatisfiable core. In each case, the proof establishes correctness but reveals substantially more information than the verification task requires.}
+
+Zero-knowledge (ZK) proofs offer an elegant resolution to this tension. In a 
+zero-knowledge proof system, a prover convinces a verifier of a statement's 
+truth without revealing any information about the witness beyond its 
+existence. The recent work of Luo et al.~\cite{LAH+22} introduced \textsc{ZkUnsat}, a 
+protocol that achieves zero-knowledge certification of Boolean formula 
+unsatisfiability. While it does not match the efficiency of plaintext proof 
+checkers, \textsc{ZkUnsat} represents the first zero-knowledge \textsc{Unsat} 
+protocol with practical viability, in contrast to earlier constructions that 
+remained largely theoretical~\cite{BGG+90, LFKN92}. Its key insight is to 
+prove the validity of a \textit{weakened resolution proof} in zero knowledge, 
+using a polynomial commitment scheme and a modified zero-knowledge 
+RAM~\cite{FKL+21} to hide the proof's contents while establishing its 
+correctness. Despite this important feasibility demonstration, 
+\textsc{ZkUnsat}'s scalability to real-world instances remains severely 
+constrained: memory exhaustion has been identified as the primary 
+limitation~\cite{LAH+22}, a finding we independently confirm on the SAT 2002 
+competition benchmarks, where \textsc{ZkUnsat} exhausts available memory on 
+the majority of instances (See Section \ref{sec:mem-bottleneck-from-unfold}). This gap underscores the need to reduce the 
+overhead of zero-knowledge proof checking to a level practical for real-world 
+use.
+
+% \subsection{Our Contributions} 
+%The primary contribution of this work 
+%is to take a significant step toward scalable zero-knowledge UNSAT 
+%certification. We begin by conducting a systematic analysis to identify the 
+%bottleneck constraining \textsc{ZkUnsat}'s performance. \textsc{ZkUnsat} expects proofs in 
+%which each proof line represents a single resolution step---every derived 
+%clause must be produced from exactly two parent clauses. To satisfy this 
+%requirement, proofs produced by modern SAT solvers must be \textit{fully 
+%unfolded}: a chained resolution step of length $m$ is decomposed into $m-1$ 
+%intermediate resolution steps, each introducing an intermediate clause. Our 
+%investigation reveals that this unfolding is the dominant source of memory 
+%overhead. Each intermediate clause requires its own index and cryptographic 
+%commitment in the zero-knowledge RAM, causing the prover's memory footprint 
+%to scale with the fully unfolded proof size rather than the original proof 
+%structure.
+
+The central contribution of this work is to substantially improve the 
+scalability of zero-knowledge \textsc{Unsat} certification, bringing it closer to practical deployment. To this end, we conduct a systematic 
+analysis to identify the bottleneck constraining \textsc{ZkUnsat}'s 
+performance. \textsc{ZkUnsat} expects proofs in which each proof line 
+represents a single resolution step---every derived clause must be produced 
+from exactly two parent clauses. To satisfy this requirement, proofs produced 
+by modern SAT solvers must be \textit{fully unfolded}: a chained resolution 
+step of length $m$ is decomposed into $m-1$ intermediate resolution steps, 
+each introducing an intermediate clause. Our investigation reveals that this 
+unfolding is the dominant source of memory overhead. Each intermediate clause 
+requires its own index and cryptographic commitment in the zero-knowledge RAM, 
+causing the prover's memory footprint to scale with the fully unfolded proof 
+size rather than the original proof structure.
+
+
+%To quantify this overhead, we evaluate a variant that verifies chained proofs 
+%directly without unfolding, which we call Var-Chain-\textsc{ZkUnsat}. On 510 proofs 
+%from the SAT 2002 competition benchmarks, \textsc{ZkUnsat} successfully certifies 219 
+%instances before exhausting the 32 GB memory limit, with 289 instances 
+%aborted due to memory exhaustion. In contrast, Var-Chain-\textsc{ZkUnsat} certifies 
+%281 instances, with only 103 memory-related failures and peak memory usage 
+%remaining below 15 GB for most instances. This dramatic reduction confirms 
+%that unfolding is indeed the primary bottleneck. Moreover, we observe that 
+%\textsc{ZkUnsat} exhibits tight correlation between runtime and peak memory---both 
+%scale together---while Var-Chain-\textsc{ZkUnsat} shows no such correlation, with 
+%memory usage decoupled from execution time. However, Var-Chain-\textsc{ZkUnsat} comes 
+%with a critical drawback: it reveals the length of each resolution chain to 
+%the verifier, potentially compromising zero-knowledge guarantees.
+
+
+
+
+To quantify this overhead, we introduce a variant that verifies chained proofs 
+directly without unfolding, which we call \mbox{Var-Chain-\textsc{ZkUnsat}}. On 510 
+proofs from the SAT 2002 competition benchmarks, \textsc{ZkUnsat} successfully 
+certifies 220 instances before exhausting the 32 GB memory limit, with 290 
+instances aborted due to memory exhaustion. In contrast, 
+\mbox{Var-Chain-\textsc{ZkUnsat}} certifies 281 instances, with only 103 
+memory-related failures and peak memory usage remaining below 15 GB on most 
+instances. This reduction confirms that unfolding is the primary bottleneck. 
+Furthermore, \textsc{ZkUnsat} exhibits a tight correlation between runtime and 
+peak memory---both scale together---whereas \mbox{Var-Chain-\textsc{ZkUnsat}} 
+shows no such pattern, with memory usage entirely decoupled from execution 
+time. However, bypassing 
+unfolding introduces a critical issue: 
+\mbox{Var-Chain-\textsc{ZkUnsat}} reveals the length of each resolution chain 
+to the verifier, directly violating zero-knowledge guarantees.
+Our key insight is that 
+weakened resolution chains can be \textit{normalized} to a fixed public length 
+$k$ while preserving zero-knowledge: the verifier learns only the number of 
+lines in the normalized proof and the public parameter $k$, with no 
+information about the structure of the underlying proof.
+
+To achieve this, we present a preprocessing algorithm that transforms any chained 
+resolution proof into one where every chain has length exactly $k$. The 
+algorithm operates by padding shorter chains (exploiting the fact that a 
+clause can be weakly resolved with itself) and decomposing longer chains into 
+sequences of $k$-length chains. This normalization preserves zero-knowledge: 
+the verifier learns only the number of proof lines and the public parameter 
+$k$, with no information about the original chain-length distribution. Yet it 
+captures the memory benefits of chaining by eliminating the intermediate 
+clauses from unfolding. With $k=16$, our method---which we call 
+$k$-Chain-\textsc{ZkUnsat}---reduces average peak prover memory and enables 
+certification of approximately 62\% more instances compared to baseline 
+\textsc{ZkUnsat} on the SAT 2002 benchmarks. Critically, this improvement shifts the performance bottleneck from memory constraints to computational runtime, 
+substantially expanding the range of instances amenable to zero-knowledge 
+verification. Beyond improving  scalability, we make a methodological contribution by 
+developing an accurate estimator for the peak memory usage of the
+certification protocol. 
+
+% \todo{if we need to cut text the text below is a good candidate}
+
+\textbf{Organization}: The remainder of this paper is organized as follows. Section~\ref{sec:background} provides background on proof formats, zero-knowledge protocols, and the \textsc{ZkUnsat} 
+construction. Section~\ref{sec:observations} presents our analysis identifying unfolding as the 
+primary bottleneck and introduces the normalization algorithm. Section~\ref{sec:Thm-and-privacy-preservation} establishes the zero-knowledge guarantees of the normalized protocol and derives a peak memory estimator. Section~\ref{sec:evaluation} 
+details our experimental evaluation on the SAT 2002 benchmarks, demonstrating 
+both the performance improvements and the accuracy of our estimators. We 
+conclude in Section~\ref{sec:conclusion} with directions for future work.

@@ -1,0 +1,25 @@
+\subsection{VOLE-based Polynomial Commitment Scheme}\label{sec:VOLE-PCS}
+In this section we present a model of the VOLE-based PCS used in all variants of the \textsc{ZkUnsat} protocol. This formalization is used later to prove that the $k$-chain-\textsc{ZkUnsat} protocol is zero-knowledge. Let $\Omega_{V}$ and $\Omega_{P}$ be two probability spaces and let $\Omega = \Omega_{P} \times \Omega_{V}$ be the product space. Let $\mathbb{P}$ be the probability measure on $\Omega_{P}$. We model the VOLE-based PCS as a random variable $\Omega \longrightarrow \mathcal{C}^{\F[X]}$ given by 
+\begin{linenomath}
+$$(\omega, p(X)) \mapsto [p(X)]_{\omega}$$    
+\end{linenomath}
+where $\mathcal{C}$ is a finite set of commitment values. For any fixed verifier randomness $\omega_{V} \in \Omega_{V}$, each polynomial $p(X) \in \F[X]$ induces a random variable $[p(X)]_{(\omega_{V}, -)}: \Omega_{P} \longrightarrow \mathcal{C}$ given by $\omega_{P} \mapsto [p(X)]_{(\omega_{P}, \omega_{V})}$. The VOLE-based scheme is such that this variable is uniformly distributed over $\mathcal{C}$. That is, for any $c \in \mathcal{C}$,
+\begin{linenomath}
+    $$\mathbb{P}([p(X)]_{(\omega_{V}, -)} = c) = \frac{1}{|\mathcal{C}|}$$
+\end{linenomath}
+This condition implies that the commitment reveals no information about the underlying polynomial. The following lemma can be understood as the claim that the VOLE-scheme PCS erases all correlations between committed polynomials. For convenience, given a sequence of polynomials $p_{1}(X), \dots, p_{n}(X) \in \F[X]$ and randomness $\omega \in \Omega^{m}$, let $[p_{1}(X), \dots, p_{m}(X)]_{\omega}$ denote the sequence of commitments $([p_{1}(X)]_{\omega^{(1)}}, \dots, [p_{1}(X)]_{\omega^{(m)}})$.
+
+\begin{lemma}\label{Lemma: uniformity of commitments}
+    Fix $\omega_{V} \in \Omega_{V}^{m}$ and polynomials $p_{1}(X), \dots, p_{m}(X) \in \F[X]$. Then 
+    \begin{linenomath}
+        $$[p_{1}(X), \dots, p_{m}(X)]_{(\omega_{V}, -)}: \Omega_{P}^{m} \longrightarrow \mathcal{C}^{m}$$
+    \end{linenomath}
+    is uniformly distributed. That is, 
+    $$\mathbb{P}^{m}([p_{1}(X), \dots, p_{m}(X)]_{(\omega_{V}, -)} = c) = \frac{1}{|\mathcal{C}|^{m}}$$
+    for any fixed $c \in \mathcal{C}^{m}$.
+\end{lemma}
+\begin{proof}
+    Since the event $[p_{1}(X), \dots, p_{m}(X)]_{(\omega_{V}, -)} = c$ is the product of the events $[p_{i}(X)]_{(\omega_{V}^{(i)}, -)} = c_{i}$ over all $i = 1, \dots, m$, by definition of the product measure,
+    $$\mathbb{P}^{m}([p_{1}(X), \dots, p_{m}(X)]_{(\omega_{V}, -)} = c) = \prod_{i = 1}^{m}\mathbb{P}([p_{i}(X)]_{(\omega_{V}^{(i)}, -)} = c_{i})$$
+    By definition of the VOLE-based PCS, each term in the product is equal to $|\mathcal{C}|^{-1}$ so the product is equal to $|\mathcal{C}|^{-m}$.
+\end{proof}

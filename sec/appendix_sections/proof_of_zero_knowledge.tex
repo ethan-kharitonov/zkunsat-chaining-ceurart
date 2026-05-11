@@ -1,0 +1,27 @@
+\subsection{Zero-Knowledge of chained-ZKUNSAT}
+Before we prove that the chained-\textsc{ZkUnsat} protocol is zero-knowledge, we formally define zero-knowledge. 
+Now we can state our claim.
+\begin{theorem}
+    The chained-\textsc{ZkUnsat} protocol is zero-knowledge in the sense that it does not reveal anything beyond the unsatisfiability of $\varphi$, the value of $k$, and the number of chains $|\pi|$.
+\end{theorem}
+\begin{proof}
+    Let $\mathcal{P}$ be the chained-\textsc{ZkUnsat} prover and let $\hat{V}$ be a, possibly malicious, verifier. We claim that the distribution of $\langle \hat{V}, \mathcal{P} \rangle$ is computable in polynomial time from $\varphi, k$ and $|\pi|$. The proof $\pi$ defines a sequence of polynomials $p_{1}(X), \dots, p_{n}(X) \in \F[X]$, whose commitments $\mathcal{P}$ will send to $\hat{V}$. In fact, this is the entire sequence of messages that $\mathcal{P}$ sends to $\hat{V}$. Note that $n$ is computable from the public values $k$ and $|\pi|$. On the other hand, the chained-\textsc{ZkUnsat} simply generates randomness from $\Omega_{V}$ and participates in the VOLE-based PCS. If $\hat{V}$ refuses to generate randomness, $\mathcal{P}$ aborts earlier. Otherwise, the protocol the protocol will be carried out to the end. Let us first consider a verifier $\hat{V}$ that does not abort early. In this case, the space of possible transcripts is precisely $\mathcal{C}^{n}$. For a fixed choice of randomness $\omega \in \Omega^{n}$, the transcript is
+    \begin{linenomath}
+        $$\langle \hat{V}, \mathcal{P}\rangle_{\omega} = ([p_{1}(X)] , \dots, [p_{n}(X)])_{\omega}$$
+    \end{linenomath}
+    Suppose the verifier samples randomness $\omega_{V} \in \Omega_{V}^{n}$ according to some distribution $\mu$ of their choice. By definition, $\mathcal{P}$ samples $\omega_{P}$ uniformly from $\Omega_{P}^{n}$. Hence, the distribution of $\langle \hat{V}, \mathcal{P}\rangle$ is with respect to the base measure $\nu = \mu \times \mathbb{P}^{n}$. That is, the probability of a any particular transcript $c \in \mathcal{C}$ is,
+    \begin{linenomath}
+        $$\nu(\langle \hat{V}, \mathcal{P}\rangle = c) = \int_{\Omega_{V}}\mathbb{P}^{n}(\langle \hat{V}, \mathcal{P}\rangle_{(\omega_{V}, -)} = c)d\mu(\omega_{V})$$
+    \end{linenomath}
+    By Lemma $\ref{Lemma: uniformity of commitments}$,
+    \begin{linenomath}
+    $$\mathbb{P}^{n}(\langle \hat{V}, \mathcal{P}\rangle_{(\omega_{V}, -)} = c) =\frac{1}{|\mathcal{C}|^{n}}$$    
+    \end{linenomath}
+    Integrating the result over the entire space $\Omega_{V}$ gives us
+    \begin{linenomath}
+    $$\nu(\langle \hat{V}, \mathcal{P}\rangle = c) = \frac{1}{|\mathcal{C}|^{n}}$$    
+    \end{linenomath}
+    This is the uniform distribution on $\mathcal{C}^{n}$ which is, of-course, computable in polynomial time. Now, in the case of a verifiers $\hat{V}$ which may exit early, the space of transcripts is $\cup_{i = 1}^{n}\mathcal{C}_{i}$. We simulate the distribution of transcripts for a particular $\hat{V}$ by running it against a PPT which uniformly samples elements of $\mathcal{C}$ in place of $\mathcal{P}$.  
+\end{proof}
+% \subsection{Theoretical considerations}
+% The \textsc{ZKUNSAT} protocol reveals the total number of resolutions that take place. The chained-\textsc{ZKUNSAT} protocol reveals the number of derived clauses, namely $|\pi|$, as well as a randomly chosen value of $k$. Theorem \todo{citation} shows that we do not reveal anything beyond what is efficiently computable from $|\pi|$ and $k$, so it is natural to ask information is efficiently computable from $|\pi|$ and $k$.

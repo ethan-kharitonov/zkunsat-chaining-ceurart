@@ -1,0 +1,135 @@
+\section{Experimental Evaluation}\label{sec:evaluation}
+We evaluate $k$-Chain-\textsc{ZkUnsat} empirically, addressing four questions:
+(1)~How many additional instances can $k$-Chain-\textsc{ZkUnsat} certify compared to the baseline \textsc{ZkUnsat} under realistic resource constraints?
+(2)~How do runtime and peak memory vary with $k$?
+(3)~How should one select $k$ in practice?
+(4)~How well does the peak memory estimator $E_m$ predict the actual peak memory of $k$-Chain-\textsc{ZkUnsat} across different values of $k$?
+% \begin{itemize}
+%     \item How does k-Chain-\textsc{ZkUnsat} compare to \textsc{ZkUnsat} in terms of the number of instances verified under reasonable resource constraints?
+%     \item What are the runtime and memory effects of varying $k$ in k-Chain-\textsc{ZkUnsat}? How do they compare to \textsc{ZkUnsat}?
+%     \item How do we select a $k$ value for k-Chain-\textsc{ZkUnsat}?
+% \end{itemize}
+
+Section~\ref{sec:exp-setup} describes our experimental setup, Section~\ref{sec:results} presents performance results for $k$-Chain-\textsc{ZkUnsat}, and Section~\ref{sec:peak-mem-results} evaluates the peak memory estimator.
+
+\subsection{Setup}\label{sec:exp-setup}
+For all experiments, we use a cluster equipped with two 96-core AMD EPYC 9655 processors running at a 2.6 GHz base frequency, with 810 GB of memory per node. To maximize throughput, we deploy 10 \textsc{ZkUnsat} prover–verifier pairs concurrently per node, limiting the virtual memory of each prover and verifier process individually to 32GB using \texttt{ulimit}. We also co-locate each prover-verifier pair on the same node and route their protocol communication via localhost. 
+% We note that this introduces resource contention (e.g., from concurrent disk I/O when provers read large proofs from shared scratch storage), which may affect individual runtimes.
+
+To generate proofs and perform evaluations, we pick the SAT Competition 2002 benchmark suite. We select this benchmark suite precisely because it represents an achievable frontier for \textsc{ZkUnsat} as the original \textsc{ZkUnsat} already exhausts memory on the majority of these instances. Modern competition benchmarks, which tend to produce substantially larger proofs, would yield even fewer certifiable instances, limiting the scope for meaningful comparison. We obtain 1,964 CNF formulas by combining both the generated and the submitted instance sets. We solve these instances with CaDiCaL v2.1.3 \cite{BFF+24} under a 3,600s timeout, with UNSAT certification enabled via the flags $\texttt{{-}{-}lrat}$ and $\texttt{{-}{-}binary=false}$. CaDiCaL returns UNSAT certificates for 554 instances. 
+
+For these 554 instances, we post-process the produced LRAT proofs using lrat-trim. With a virtual memory limit of 8\,GB, lrat-trim successfully produced 548 trimmed proofs. We then fed these trimmed proofs into our tool, which converts LRUP-style proofs into chained resolution proofs in the format expected by \textsc{ZkUnsat}: it reverses the hint order and extracts pivot variables for each resolution step. This conversion succeeded on 510 instances with a virtual memory limit of 48\,GB, yielding 510 chained resolution proofs which serve as the parent proofs for our evaluation.
+
+We consider five preprocessing configurations with chain bound $k \in \{1, 3, 5, 16, 32\}$. Note that the configuration $k = 1$ corresponds precisely to the baseline \textsc{ZkUnsat}. We select $k \in \{3, 5, 16, 32\}$ since excessively large values of $k$ introduce a significant number of padded hints, increasing runtime without further reducing memory. We set the timeout to be $25{,}000$ seconds. 
+
+Since \textsc{ZkUnsat} fixes the bit-width used to represent clause indices via the macro $\texttt{index\_sz}$ (set to 20 by default), which effectively caps the maximum clause index to $2^{19}=524{,}288$, \textsc{ZkUnsat}'s default configuration cannot accommodate several of our larger proofs. Since smaller values of $\texttt{index\_sz}$ yield better runtime performance, we increased this parameter to $\texttt{index\_sz}=22$ after consulting a developer of \textsc{ZkUnsat}, raising the limit to $2^{21}=2{,}097{,}152$ clause indices.\footnote{Even with this increase, an error arises in baseline \textsc{ZkUnsat} since a proof contained $4{,}187{,}924$ indexed clauses; increasing $\texttt{index\_sz}$ to 24 for this instance caused the prover to abort due to memory exhaustion.} 
+
+\begin{table}[t]
+    \centering
+    \begin{tabular}{ccccc}
+      \toprule
+      \textbf{Variant} & \textbf{Verified} & \textbf{Aborts (OOM)} & \textbf{Timeouts} \\
+      \midrule
+      \textsc{ZkUnsat}  & 220 & 290 & 0 \\
+      k=3 & 276 & 234 & 0 \\
+      k=5 & 317 & 193 & 0 \\
+      {\bfseries k=16} & {\bfseries 357} & {\bfseries 146} & {\bfseries 7} \\
+      k=32 & 339 & 121 & 50 \\
+      % Var-Chain-\textsc{ZkUnsat} & 281 & 103 & 126 & 0 \\
+      % Var-Chain+inline-\textsc{ZkUnsat} & 282 & 81 & 147 & 0 \\
+      \bottomrule
+    \end{tabular}
+    \caption{Performance of different variants of \textsc{ZkUnsat} on the SAT 2002 competition benchmarks (timeout: 25,000\,s; virtual memory limit per prover and verifier process: 32\,GB; \texttt{index\_sz}=22).}
+    \label{tab:summary-25000s}
+\end{table}
+
+\subsection{Results}\label{sec:results}
+Table \ref{tab:summary-25000s} summarizes the performance of the $k$-chain-\textsc{ZkUnsat} for varying values of $k$. For each $k \in \{1, 3, 5, 16, 32\}$, the 510 test instances are split between three columns: Verified, Aborts (OOM) and Timeouts. The verified column notes how many instances were verified within the time and memory constraints. The Aborts (OOM) column notes the number of instances on which the protocol exceeded the memory limit, and the Timeouts column notes the number of instances on which the protocol ran out of time. Note that the first row shows the performance of the original $\textsc{ZkUnsat}$ protocol, which corresponds to $k = 1$. We take this to be our baseline.
+% Table \ref{tab:summary-25000s} presents the number of instances verified, aborted due to memory exhaustion, and timed out for each configuration. We consider five preprocessing configurations with chain bound $k \in \{1, 3, 5, 16, 32\}$, where $k = 1$ corresponds precisely to baseline \textsc{ZkUnsat} operating on fully unfolded proofs.
+
+\noindent\textbf{Overall Performance.} Baseline \textsc{ZkUnsat} successfully certifies 220 of the 510 instances, with 290 aborted due to memory exhaustion and none timing out. In contrast, $16$-Chain-\textsc{ZkUnsat} certifies 357 instances, an improvement of approximately 62\%, while reducing the number of memory related aborts from 290 to 146. This confirms that the chain normalization technique in Section \ref{sec:chain-normalization} effectively addresses the memory bottleneck of \textsc{ZkUnsat}.
+
+\begin{figure}
+    \centering
+    \input{plots/zkunsat_vs_k-chain-zkunsat_runtimes}
+    \caption{Runtime (s) of $k$-Chain-\textsc{ZkUnsat} (y-axis) against runtime (s) of
+    baseline \textsc{ZkUnsat} (x-axis), restricted to instances verified by baseline
+    \textsc{ZkUnsat}. Each panel corresponds to a different value of $k$. Points below
+    the diagonal represent instances with faster verification under $k$-Chain-\textsc{ZkUnsat}.}
+    \label{fig:scatter_plot_rt}
+\end{figure}
+
+\noindent\textbf{Effect of Varying k.} Increasing $k$ from 1 to 32 monotonically reduces memory-related aborts: $k = 3$ reduces aborts to 234, $k = 5$ to 193, $k = 16$ to 146, and $k = 32$ to 121. However, larger values of $k$ introduce additional padding operations per chain, which increases runtime. This trade-off is visible in the timeout column of Table~\ref{tab:summary-25000s}: while $k \in \{3, 5\}$ incur no timeouts and $k = 16$ incurs only 7, $k = 32$ times out on 50 instances under the $25{,}000$\,s limit. As a result, 32-Chain-\textsc{ZkUnsat} verifies fewer instances (339) than 16-Chain-\textsc{ZkUnsat} (357), despite having fewer memory aborts. This demonstrates that $k = 16$ strikes the best balance between memory savings and runtime overhead on this benchmark suite.
+
+\noindent\textbf{Runtime Comparison.} Figure \ref{fig:scatter_plot_rt} shows scatter plots comparing the runtime of $k$-Chain-\textsc{ZkUnsat} (y-axis) against baseline \textsc{ZkUnsat} (x-axis) for each $k \in \{3,5, 16,32\}$, restricted to instances verified by baseline \textsc{ZkUnsat}. Note that every such instance is also verified by $k$-Chain-\textsc{ZkUnsat} for all values of $k$ considered. Points below the diagonal correspond to instances where $k$-Chain-\textsc{ZkUnsat} is faster. 
+\begin{itemize}
+    \item For $k = 3$ and $k = 5$, the vast majority of points lie below the diagonal, indicating consistent speedups across the benchmark suite.
+    \item For $k = 16$, most points remain below the diagonal, though a small number of instances exhibit comparable or slightly higher runtimes.
+    \item For $k = 32$, several points shift above the diagonal, reflecting the increased cost of padding short chains to length 32.
+\end{itemize}
+
+\begin{figure}[tb]
+    \centering
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \input{plots/cdf_plot_mem_vs_num_instances_25000s}
+        \caption{Peak memory comparison of \textsc{ZkUnsat} against $k$-Chain-\textsc{ZkUnsat} for $k \in \{3,5,16,32\}$ on the SAT 2002 Competition benchmarks.}
+        \label{fig:cdf_plot_mem_vs_num_instances_25000s}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.49\textwidth}
+        \centering
+        \vbox to 5.5cm{\input{plots/memory_estimator}\vfil}
+        \caption{Correlation between the memory estimator $E_m$ (with $c_\varphi = 2|\varphi|$) and the prover's peak memory usage. The line of best fit achieves $R^2 = 0.9984$.}
+        \label{fig:memory_est}
+    \end{subfigure}
+    \caption{Memory usage and estimation for \textsc{ZkUnsat} and $k$-Chain-\textsc{ZkUnsat} for $k \in \{3, 5, 16,32\}$ on the SAT 2002 Competition benchmarks.}
+    \label{fig:memory_combined}
+\end{figure}
+
+\noindent\textbf{Memory Comparison.} Figure \ref{fig:cdf_plot_mem_vs_num_instances_25000s} shows the number of instances verified as a function of peak prover memory usage for each configuration. A point $(x, y)$ indicates that $y$ instances were verified with a peak memory usage of at most $x$ GB. We see that while the curve for baseline \textsc{ZkUnsat} plateaus at 220 instances, 16-Chain-\textsc{ZkUnsat} verifies 220 instances---the same count as baseline ZkUnsat's total---using less than 25\% of the peak memory that baseline \textsc{ZkUnsat} required.
+
+\noindent\textbf{Shifting the Bottleneck.} A key qualitative observation is that chain normalization shifts the performance bottleneck from memory to runtime. For baseline \textsc{ZkUnsat}, all 290 failures are caused by memory exhaustion. For 16-Chain-\textsc{ZkUnsat}, only 146 of 153 failures are memory-related, with 7 due to timeouts, and finally for 32-Chain-\textsc{ZkUnsat}, timeouts account for 50 of 171 failures, while memory aborts drop to 121.
+% We see that while un-preprocessed \textsc{ZkUnsat} is able to verify 220 instances within a $25{,}000$ second timeout, 16-Chain-\textsc{ZkUnsat} (pertaining to the k=16 entry) is able to verify 357 instances. Moreover, 16-Chain-\textsc{ZkUnsat} needed less than 25\% of the maximum peak memory used by unpreprocessed \textsc{ZkUnsat} to verify 220 instances as seen in Figure \ref{fig:cdf_plot_mem_vs_num_instances_25000s}. Crucially, we note that as $k$ increases, memory usage decreases further. However, this is at the cost of additional timeouts; notably, we see that while the number of terminations due to memory exhaustion in 32-Chain-\textsc{ZkUnsat} is less than that of 16-Chain-\textsc{ZkUnsat}, 32-Chain-\textsc{ZkUnsat} times out on more instances, causing it verify less instances than 16-Chain-\textsc{ZkUnsat} within our $25{,}000$ second time limit. 
+
+%The results presented here reflect the outcome at the end of both Phase 1 and Phase 2 of our experiments; Phase 1 results alone are included in Appendix~\ref{sec:supplementary-evals}.
+
+% \begin{figure}
+%     \centering
+%     \input{plots/cdf_plot_mem_vs_num_instances_25000s}
+%     \caption{Peak memory comparison of \textsc{ZkUnsat} against k-Chain-\textsc{ZkUnsat} for $k \in \{3,5,16,32\}$ on the SAT 2002 Competition benchmarks.}
+%     \label{fig:cdf_plot_mem_vs_num_instances_25000s}
+% \end{figure}
+
+% \begin{figure}
+%     \centering
+%     \input{plots/cdf_plot_rt_vs_num_instances_25000s}
+%     \caption{Runtime comparison of \textsc{ZkUnsat} against k-Chain-\textsc{ZkUnsat} for $k \in \{3,5,16,32\}$ on the SAT 2002 Competition benchmarks.}
+%     \label{fig:cdf_plot_rt_vs_num_instances_25000s}
+% \end{figure}
+
+% \subsection{Heuristics for selecting $k$}
+% \todo{We have to pay a price in time for each padded hint. Small $k$ around 5 is good because it improves the utility of the hints by reducing the number of padded hints while allowing for chaining and the forgetting of intermediate clauses in chains.}
+
+\subsubsection{Selecting k}
+The chain length parameter $k$ must be fixed a priori to preserve the zero-knowledge guarantees established in Theorem \ref{thm:k-chain-zk}, so we conclude with practical guidance for its selection. Our results reveal a clear trade-off governed by two competing effects: increasing $k$ reduces the prover's peak memory footprint by avoiding intermediate clause materialization, but simultaneously increases runtime due to the padding of chains whose length does not evenly divide $k$. This tension is quantified in Table~\ref{tab:summary-25000s}, where moving from $k=1$ to $k=16$ monotonically increases the number of verified instances (from 220 to 357) as memory aborts drop. However, beyond this point, the padding overhead dominates -- $k=32$ suffers 50 timeouts despite having the fewest memory aborts (121), ultimately certifying fewer instances than $k=16$. Figure~\ref{fig:scatter_plot_rt} corroborates this pattern at the per-instance level, where for $k=3$ and $k=5$, nearly all points fall below the diagonal, indicating consistent speedups, whereas for $k=16$ and $k=32$ a growing number of instances shift above it.
+
+More broadly, the best choice of $k$ depends on the resource profile of the deployment environment. In time-restricted settings where wall-clock budget is the binding constraint, our results suggest $k \le 16$: values in this range yield substantial memory savings while introducing few or no timeouts, whereas in memory-restricted settings, where the prover must operate under a tight memory ceiling, larger values of $k$ are preferable, since each increase in $k$ reduces the number of intermediate clauses committed to the \textsc{ZkRam}. This is corroborated in  Figure~\ref{fig:cdf_plot_mem_vs_num_instances_25000s}: 16-Chain-\textsc{ZkUnsat} matches the baseline's total of 220 verified instances using less than 25\% of the maximum peak memory used by baseline \textsc{ZkUnsat}, leaving considerable headroom for instances that the baseline could not attempt.
+
+\subsection{Peak Memory Estimation}\label{sec:peak-mem-results}
+To evaluate the accuracy of the peak memory estimator $E_m$ derived in section \ref{sec:estimator-details}, we compare the predicted values of $E_m$ against the observed peak memory usage of the prover across all configurations $k \in \{3,5,16,32\}$ and the baseline \textsc{ZkUnsat}.
+
+Figure \ref{fig:memory_est} demonstrates the strong correlation between our estimator $E_m$ (with $c_{\varphi} = 2|\varphi|$) and the protocol's peak memory usage across all configurations. Each point corresponds to a single (instance, $k$) pair, and the five configurations are distinguished by marker style. The line of best fit achieves an $R^2 = 0.9984$ showing that the estimator is a near-perfect linear predictor of peak memory across the full range of configurations and instance sizes. 
+
+Notably, the line of best fit holds uniformly across all our configurations. In particular, the estimator remains accurate both for the baseline \textsc{ZkUnsat}, where a significant number of instances used more than 20 GB, and for 32-Chain-\textsc{ZkUnsat}, where almost all instances used less than 20 GB, suggesting that $E_m$ can serve as a lightweight feasibility filter, allowing practitioners to skip doomed executions and allocate computational resources only to instances likely to complete within a given memory budget.
+
+
+
+% Combining the results from Figure \ref{fig:scatter_plot_rt}, Figure \ref{fig:cdf_plot_mem_vs_num_instances_25000s} and Table \ref{tab:summary-25000s}, we provide the following recommendation for selecting $k$ as the value of $k$ needs to be selected a priori to ensure the security of the protocol: Smaller values of $k$ ($\le 16$) appear to give to the most meaningful results in terms of adding minimal padding related computational overhead and alleviating the unfolding related memory overhead that baseline \textsc{ZkUnsat} incurs. However, if memory is heavily limitted, but time isn't, then large values of $k$ ($>16$) are ideal as they reduce the protocol's peak memory usage.
+
+% \begin{figure}
+%     \centering
+%     \input{plots/memory_estimator}
+%     \caption{Correlation between the memory estimator $E_m$ (with $c_f = 2c$) and the prover's peak memory usage in \textsc{ZkUnsat} and k-Chain-\textsc{ZkUnsat} for $k \in \{3, 5, 16,32\}$. The line of best fit achieves $R^2$=0.9984, indicating a strong linear relationship.}
+%     \label{fig:memory_est}
+% \end{figure}

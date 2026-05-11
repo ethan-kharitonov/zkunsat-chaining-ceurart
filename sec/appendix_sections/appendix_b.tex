@@ -1,0 +1,22 @@
+\section{Proofs}\label{sec:appendix-proofs}
+\input{sec/appendix_sections/VOLE_PCS}
+\input{sec/appendix_sections/proof_of_zero_knowledge}
+\begin{proposition}
+    Suppose a parent-proof has chain lengths $L_{1}, \dots, L_{n}$. Normalizing the chain lengths to length $k$ produces a proof with exactly $\sum_{i = 1}^{n}k\cdot\left\lceil\frac{L_{i}}{k}\right\rceil$
+    weakened resolution steps.
+\end{proposition}
+\begin{proof}
+    Let $(U_{1}, \dots, U_{n})$ denote the sequence of chains in the parent-proof. The normalized proof consists of chains
+    \begin{linenomath}
+       $$\text{Normalize}(k, U_{1}) \circ \dots \circ \text{Normalize}(k, U_{n}).$$  
+    \end{linenomath}
+    For any chain $U$, let $\ell(U)$ denote the combined lengths of all the chains produced by $\text{Normalize}(k, U)$. Thus the number of weakened resolution steps in the normalized proof is $\sum_{i = 1}^{n}\ell(L_{i})$. We claim $\ell(U) = k\cdot\lceil\frac{|U|}{k}\rceil$. The proof is by induction on the length of $U$. If $|U| \leq k$ then $\text{Normalize}(k, U)$ produces a single chain of length $k = k \cdot\lceil\frac{|U|}{k}\rceil$. Now suppose the claim holds for all chains length $L$ and let $U$ be of length $L + 1$. We may assume that $L + 1 > k$ (otherwise we repeat the base case). In this case, $\text{Normalize}(k, U)$ produces a chain of length $k$ followed by the chains produced by $\text{Normalize}(k, U')$ where $U'$ is of length $|U| - k$. Thus
+    \begin{linenomath}
+        $$\begin{aligned}
+        \ell(U) &= k + \ell(|U|-k) 
+                = k + k \cdot \left\lceil \frac{|U|-k}{k} \right\rceil 
+                = k + k \cdot \Bigl(\left\lceil \frac{|U|}{k} \right\rceil - 1\Bigr) 
+                = k \cdot \left\lceil \frac{|U|}{k} \right\rceil
+        \end{aligned}$$
+    \end{linenomath}
+\end{proof}

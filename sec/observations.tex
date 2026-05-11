@@ -1,0 +1,137 @@
+% \section{Normalizing Resolution Chains}\label{sec:observations}
+\section{Identifying and Addressing the Unfolding Bottleneck}\label{sec:observations}
+%%%%%%%%%%%%%%%%%%%%% Start of Ashwin Version
+
+%\replace{\textsc{ZkUnsat} expects a weakened resolution proof in which each proof line encodes a single resolution step. To meet this requirement, proofs produced by SAT solvers must be \emph{fully unfolded}: every derived clause is produced from exactly two parent clauses. While this hides the lengths of individual resolution chains, it substantially inflates the proof size.
+
+%While \textsc{ZkUnsat} natively supports verifying chained resolution proofs, doing so inherently leaks the lengths of individual chains to the verifier. Since it is unknown whether this leakage preserves the security of \textsc{ZkUnsat}, the original authors did not evaluate their tool on such proofs. Nevertheless, \textsc{ZkUnsat} on chained resolution proofs -- which we call \emph{Var-Chain-\textsc{ZkUnsat}} -- serves as a valuable baseline for isolating and quantifying the overhead of unfolding.}
+
+%%%%%%%%%%%%%%%%%%% End of Ashwin Version
+
+%%%%%%%%%%%%%%%%%%% Start of Anwar Version
+
+\textsc{ZkUnsat} expects a weakened resolution proof in which each proof line encodes a single resolution step. To meet this requirement, proofs produced by SAT solvers must be fully unfolded: every derived clause is produced from exactly two parent clauses, substantially inflating proof size. In this section, we show that this inflation is the dominant scalability bottleneck in \textsc{ZkUnsat}, and present a preprocessing algorithm that normalizes each resolution chain to a fixed public length k -- capturing the memory benefits of chaining without introducing additional leakage.
+
+%%%%%%%%%%%%%%%%%%%%%%%%% End of Anwar Version
+
+\subsection{The Memory Bottleneck from Unfolding}\label{sec:mem-bottleneck-from-unfold}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%% Start of Ashwin Version
+
+%\replace{We evaluate \textsc{ZkUnsat} and Var-Chain-\textsc{ZkUnsat} on 510 proofs obtained from the SAT 2002 Benchmarks (Section \ref{sec:exp-setup} details how we obtain these proofs), and observe that \textsc{ZkUnsat} verifies 219, runs out of memory on 289, times out (5000 seconds) on 1, and terminates with an error on 1\footnote{The error arises from a proof containing $4{,}187{,}924$ indexed clauses, which exceeds the maximum index size $2^{21}$; increasing $\texttt{INDEX\_SZ}$ to 24 for this instance caused the prover to abort due to memory exhaustion. More details about this parameter in Section \ref{sec:exp-setup}}. In contrast, Var-Chain-\textsc{ZkUnsat} verifies 281 chained resolution proofs, with 103 instances aborted due to memory exhaustion and 126 terminated by the 5,000\,s timeout. As shown in Figure~\ref{fig:rt_vs_mem_\textsc{ZkUnsat}_vs_var-chain_\textsc{ZkUnsat}}, runtime and peak memory usage are strongly correlated for \textsc{ZkUnsat}, whereas this correlation is markedly weaker for Var-Chain-\textsc{ZkUnsat}. Moreover, Var-Chain-\textsc{ZkUnsat}'s peak memory remains below 15\,GB on the vast majority of instances. This reduction is attributable to the smaller \textsc{ZkRam} commitments required by chained proofs. This motivates the question of whether chained resolution proofs can be verified without compromising the security guarantees of \textsc{ZkUnsat}.}
+
+%%%%%%%%%%%%%%%%%%%%%% End of Ashwin Version
+
+%%%%%%%%%%%%%%%%%%% Start of Anwar Version
+
+Unfolding a chained resolution step of length $m$ introduces $m-1$ intermediate clauses. Each of these requires its own index and \textsc{ZkRam} commitment, so the prover's memory footprint grows with the fully unfolded proof size. To quantify this cost, we ran \textsc{ZkUnsat} directly on chained resolution proofs, bypassing unfolding entirely. We refer to this variant as Var-Chain-\textsc{ZkUnsat}. On 510 proofs we obtain from the SAT 2002 benchmarks suite (Section~\ref{sec:evaluation}), \textsc{ZkUnsat} verified 220 of 510 instances, with 290 aborted due to memory exhaustion at the 32 GB virtual memory limit within $5{,}000$ seconds. Var-Chain-\textsc{ZkUnsat} verified 281, with only 103 memory aborts with the same resource limits. As Figure~\ref{fig:rt_vs_mem_ZKUNSAT_vs_var-chain_ZKUNSAT} shows, \textsc{ZkUnsat}'s runtime and peak memory are tightly correlated, consistent with memory being the primary bottleneck. Var-Chain-\textsc{ZkUnsat} exhibits no such pattern, and its peak memory stays below 15 GB on most instances.
+Var-Chain-\textsc{ZkUnsat}, however, reveals the length of each resolution chain to the verifier. In the next section, we show how to recover the memory benefits of chaining 
+without this leakage.
+
+%%%%%%%%%%%%%%%%%%% End of Anwar Version
+
+\begin{figure}
+    \centering
+    \input{plots/runtime_vs_mem_ZKUNSAT_vs_var-chain_ZKUNSAT}
+    \caption{Runtime vs.\ prover peak memory usage on the SAT 2002 benchmarks for Var-Chain-\textsc{ZkUnsat} and \textsc{ZkUnsat}.}
+    \label{fig:rt_vs_mem_ZKUNSAT_vs_var-chain_ZKUNSAT}
+\end{figure}
+
+
+\subsection{Fixed-Length Chain Normalization}\label{sec:chain-normalization}
+% We present a preprocessing algorithm that converts an input chained resolution proof -- which we refer to as the \emph{parent proof} -- into a chained weakened resolution proof in which every chain has length exactly $k$. 
+
+% We present the following simple, but useful result.
+% \begin{lemma}
+%     Let $C$ be a clause containing the variable $x$. Then $C$ is a weak resolvent of $C$ with $C$ on $x$. 
+% \end{lemma}
+% \begin{proof}
+%     Take $w = w' = \bot$.
+% \end{proof}
+% It follows that any weakened resolution chain $C_{1}, \dots, C_{m}$ may be extended to a weakened resolution chain $C_{1}, C_{1}, \dots, C_{m}$ without effecting the weak resolvent. Consequently, each chain in a proof may be made arbitrary long without effecting the validity of the proof. Conversely, a chain weak resolvent of the chain $C_{1}, \dots, C_{m}, C_{m + 1}$ is always equal to the weak resolvent of $C_{wres}, C_{m}$ where $C_{wres}$ is the weak resolvent of $C_{1}, \dots, C_{m}$. Consequently, Any chain in a proof may be replaced with a sequence of chains each having an arbitrary length (of at least 2). \medskip
+
+% We present a preprocessing algorithm that converts an input chained resolution proof -- which we refer to as the \emph{parent proof} -- into a chained weakened resolution proof in which every chain has length exactly $k$. This padding is well-defined, as the weakened resolution of a clause $C$ with itself on any pivot variable $x$ can be proven to be $C$. \replace{In \textsc{ZkUnsat}, the verifier learns the number of proof lines and the number of resolution steps on each line.}{Running \textsc{ZkUnsat} on a chained weakened resolution proof reveals the length of each line in the proof.} Our algorithm produces a proof in which every line contains exactly $k$ steps, so the verifier learns only the number of lines and the public parameter $k$, revealing no additional information about the chain structure of the parent proof. Given a parameter $k$ and a chained resolution proof, the algorithm processes each proof line incrementally while maintaining an index mapping, \texttt{map}, that takes a clause index from the old proof and provides its corresponding index in the new proof. If the hints on a line are $I_1, \dots, I_m$, it invokes Normalize($k$, $h_1, \dots, h_m$) (Alg.~\ref{alg:normalize}) where $h_i = \texttt{map}[I_i]$.
+
+We present a preprocessing algorithm that converts an input chained resolution proof -- which we refer to as the \emph{parent proof} -- into a chained weakened resolution proof in which every chain has length exactly $k$, exploiting the surprisingly useful fact that the weakened resolution of a clause $C$ with itself on any pivot variable $x$ admits $C$ as a weakened resolvent. The algorithm processes each proof line incrementally while maintaining an index mapping, \texttt{map}, that takes a clause index from the old proof and provides its corresponding index in the new proof. If the hints on a line are $I_1, \dots, I_m$, it invokes Normalize($k$, $h_1, \dots, h_m$) (Alg.~\ref{alg:normalize}) where $h_i = \texttt{map}[I_i]$.
+
+For a fixed $k$, we call this combined pipeline---normalizing a parent proof into one where every chain has length $k$, then running \textsc{ZkUnsat}---$k$-Chain-\textsc{ZkUnsat}. Note that 1-Chain-\textsc{ZkUnsat} is precisely \textsc{ZkUnsat} on fully unfolded proofs. We also note that given a parent proof with chain lengths $L_1, \dots, L_n$, the Normalize algorithm produces a weakened resolution proof containing precisely $\sum_{i=1}^n k \cdot \lceil L_i/k \rceil$  weakened resolution steps. Therefore, the public parameters of $k$-Chain-\textsc{ZkUnsat} are -- the input formula $\varphi$, $k$, the number of chains in the normalized proof $|\pi|=\sum_{i=1}^n\lceil L_i/k \rceil$, and the degree $d$ of the polynomials used to represent the clauses in the proof. 
+
+\begin{algorithm}[t]
+	\caption{Normalize($k, (h_1, \dots,h_m)$)}
+	\label{alg:normalize}
+	\begin{algorithmic}[1]
+        \If{$m \le k+1$}
+            \State $C \gets$ Resolve($h_1,\dots,h_m$)
+            \For{$i \in \{1,\dots,k+1-m\}$}
+            \State $h_{1,i} \gets h_1$
+            \EndFor
+            \State \label{padding}\Call{Print}{$C,(h_{1,1},\dots,h_{1,(k+1-m)},h_1,\dots,h_m)$}
+        % \ElsIf{$m = k+1$}
+        %     \State $C \gets$ Resolve($h_1, \dots,h_m$) 
+        %     \State\Call{Print}{$(C,(h_1,\dots,h_m))$}
+        \Else \Comment{$m > k+1$}
+            \State $C \gets $ Resolve($h_1, \dots ,h_{k+1}$)
+            \State\Call{Print}{$C,(h_1,\dots,h_{k+1})$}
+            \State \label{chop}Normalize($k$, (Index($C$), $h_{k+2}, \dots, h_m$))
+        \EndIf
+	\end{algorithmic}    
+\end{algorithm}
+
+\section{Security and Memory Analysis}\label{sec:Thm-and-privacy-preservation}
+
+In this section, we first prove that the k-Chain-\textsc{ZkUnsat} protocol preserves zero-knowledge: the verifier learns nothing beyond the public parameters. We also identify two usage restrictions that must be observed to maintain this guarantee, namely, $k$ must be selected a priori, independent of the proof structure, and the protocol must be executed for only a single value of $k$ on any given parent proof. We then derive a peak memory estimator that allows practitioners to predict, before committing to a full execution, whether a given (instance, $k$) pair will fit within a memory budget.
+
+\subsection{Security Analysis}
+We present a proof that $k$-Chain-\textsc{ZkUnsat} is in fact zero-knowledge in the sense that it does not allow the verifier to learn private information about the proof $\pi$.
+\begin{theorem}
+    For a fixed choice of $k$, the $k$-Chain-\textsc{ZkUnsat} protocol does not reveal any information that is not already efficiently computable from the public parameters -- input formula $\varphi$, $k$, the number of chains in the normalized proof $|\pi|$, and the maximum degree $d$ supported by the VOLE-based PCS.
+    \label{thm:k-chain-zk}
+\end{theorem}
+\begin{proof}
+    Let $\mathcal{P}$ be the chained-\textsc{ZkUnsat} prover and let $\hat{V}$ be a, possibly malicious, verifier. We claim that the distribution of $\langle \hat{V}, \mathcal{P} \rangle$ is computable in polynomial time from $\varphi, k$ and $|\pi|$. The proof $\pi$ defines a sequence of polynomials $p_{1}(X), \dots, p_{n}(X) \in \F_{d}[X]$, whose commitments $\mathcal{P}$ will send to $\hat{V}$. In fact, this is the entire sequence of messages that $\mathcal{P}$ sends to $\hat{V}$. Note that $n$ is computable from the public values $k$ and $|\pi|$. On the other hand, the chained-\textsc{ZkUnsat} simply generates randomness from $\Omega_{V}$ and participates in the VOLE-based PCS. If $\hat{V}$ refuses to generate randomness, $\mathcal{P}$ aborts earlier. Otherwise, the protocol will be carried out to the end. Let us first consider a verifier $\hat{V}$ that does not abort early. In this case, the space of possible transcripts is precisely $\mathcal{C}^{n}$. For a fixed choice of randomness $\omega \in \Omega^{n}$, the transcript is
+    \begin{linenomath}
+        $$\langle \hat{V}, \mathcal{P}\rangle_{\omega} = ([p_{1}(X)] , \dots, [p_{n}(X)])_{\omega}$$
+    \end{linenomath}
+    Suppose the verifier samples randomness $\omega_{V} \in \Omega_{V}^{n}$ according to some distribution $\mu$ of their choice. By definition, $\mathcal{P}$ samples $\omega_{P}$ uniformly from $\Omega_{P}^{n}$. Hence, the distribution of $\langle \hat{V}, \mathcal{P}\rangle$ is with respect to the base measure $\nu = \mu \times \mathbb{P}^{n}$. That is, the probability of any particular transcript $c \in \mathcal{C}^{n}$ is,
+    \begin{linenomath}
+        $$\nu(\langle \hat{V}, \mathcal{P}\rangle = c) = \int_{\Omega_{V}}\mathbb{P}^{n}(\langle \hat{V}, \mathcal{P}\rangle_{(\omega_{V}, -)} = c)d\mu(\omega_{V})$$
+    \end{linenomath}
+    By Lemma $\ref{Lemma: uniformity of commitments}$,
+    \begin{linenomath}
+    $$\mathbb{P}^{n}(\langle \hat{V}, \mathcal{P}\rangle_{(\omega_{V}, -)} = c) =\frac{1}{|\mathcal{C}|^{n}}$$    
+    \end{linenomath}
+    Integrating the result over the entire space $\Omega_{V}$ gives us
+    \begin{linenomath}
+    $$\nu(\langle \hat{V}, \mathcal{P}\rangle = c) = \frac{1}{|\mathcal{C}|^{n}}$$    
+    \end{linenomath}
+    This is the uniform distribution on $\mathcal{C}^{n}$ which is, of-course, computable in polynomial time. Now, in the case of a verifier $\hat{V}$ which may exit early, the space of transcripts is $\cup_{i = 1}^{n}\mathcal{C}_{i}$. We simulate the distribution of transcripts for a particular $\hat{V}$ by running it against a PPT which uniformly samples elements of $\mathcal{C}$ in place of $\mathcal{P}$.  
+\end{proof}
+
+% Now that we have established that the $k$-chain-\textsc{ZkUnsat} protocol reveals nothing beyond the unsatisfiability of $\varphi$, the number of steps $|\pi|$ and the value of $k$, it is natural to ask about the implications of revealing $|\pi|$ and the value of $k$. Since $k$ is chosen independently of the proof, it cannot possibly be used to compute anything specific to $\pi$. The \textsc{ZkUnsat} protocol reveals the number of steps in the flattened proof, or equivalently, the total number of resolutions in the parent proof. \todo{Some kind of comparison}.\medskip
+
+We note two important usage restrictions regarding k-Chain-\textsc{ZkUnsat}. First, for any given parent proof there exists a $k$ such that the peak memory is minimal for that parent proof, and the runtime is minimal for that peak memory usage. This is primarily because the prover's peak memory scales with the total number of clauses committed within the \textsc{ZkRam}, which is minimal when $k \ge \max_i\{L_i\}$, and given this constraint on $k$, the $k$ that minimizes the number of operations to be proven/verified is $k = \max_i\{L_i\}$. Such values of $k$ that depend on the parent proof should not be used in practice, as its value may reveal information about the underlying $L_i$. We therefore recommend selecting $k$ \emph{a priori}, without knowledge of the proof structure, to prevent such leakage.
+% Since the protocol runtime scales linearly with the number of resolution steps \cite{LAH+22}, as also illustrated in Figure~\ref{fig:nres_x_d_var-chain_and_1-chain}, the time-optimal $k$ is:
+% \begin{figure}
+%     \centering
+%     \input{plots/nres_x_d_var-chain_and_1-chain}
+%     \caption{Runtime correlation with $r\cdot d$ where $r$ is the number of resolution steps in the proof, and $d$ is the degree of polynomials used to represent clauses. The points in these plots represent the instances that were verified by both variants of \textsc{ZkUnsat}.}
+%     \label{fig:nres_x_d_var-chain_and_1-chain}
+% \end{figure}
+% $$\text{argmin}_k \Bigg(\sum_{i = 1}^n k\cdot \Big\lceil \frac{L_i}{k}\Big\rceil\Bigg)$$
+% The
+% memory-optimal $k$ is $\max_i\{L_i\}$. Neither optimum can be used in practice, as its value may reveal information about the underlying $L_i$. We therefore recommend selecting $k$ \emph{a priori}, without knowledge of the proof structure, to prevent such leakage.
+
+Second, one should not execute k-Chain-\textsc{ZkUnsat} for multiple values of $k$ on the same parent proof if the k-Chain proofs were produced by the Normalize algorithm, as doing so may leak information about the parent proof's chain length distribution. For instance, if k-Chain-\textsc{ZkUnsat} is executed for all $k \in \{1, \dots, p\}$, where $p$ is the total number of resolution steps as revealed by 1-Chain-\textsc{ZkUnsat}, this would reveal the number of chains of length $l$ for every $1 \le l \le p$, which is formalized in the following proposition. 
+
+
+\begin{proposition}
+    Given a parent proof, if the k-Chain-\textsc{ZkUnsat} protocol is executed for all $k \in \{1, \dots, p\}$ where $p$ is the total number of resolution steps in the parent proof, and the k-Chain weakened resolution proofs are derived using the Normalize algorithm, then the collection of all executions reveal the number of chains of length $l$ for every $1 \le l \le p$.
+\end{proposition}
+\begin{proof}
+    Let $P$ be an arbitrary parent proof, and let $P_k$ for $k \in \{1, \dots, p\}$ be the $k$-Chain weakened resolution proofs derived by the Normalize algorithm. Let there be $m$ chains in $P$, and $L_i$ be the length of the $i^{th}$ chain in $P$.
+    
+    An adversary who knows the public parameters -- $\left(\psi, k, \sum_i \left\lceil \frac{L_i}{k}\right\rceil, d\right)$ -- for all $k \in \{1, \dots, p\}$ learns $\sum_i \left\lceil \frac{L_i}{k}\right\rceil$ for each $k$. Define $\vec{l} = (l_1, \dots,l_p) \in \mathbb{Z}_{+}^p$ where $l_i = \sum_j \left\lceil \frac{L_j}{i}\right\rceil$. Since $p$ is the total number of resolution steps as revealed by the public parameters in the $k=1$ execution, the adversary learns $l_p=m$. Now, the adversary can define $\vec{t_1} = (t_1^{(1)}=l_1-m, \dots, t_1^{(p)}=l_p-m)$ and infer that the last non-zero entry $t_{1}^{(s-1)}$ denotes the number of chains in $P$ of length $s$. The adversary can now infer the number of lines in each execution that were added as a result of $P$ containing $t_1^{(s-1)}$ chains of length $s$. Let $\vec{e_1} = (e_1^{(1)}, \dots, e_1^{(p)})$ denote the expected addition because of $P$ containing $t_1^{(s-1)}$ chains of length $s$. Define $\vec{t_2} = \vec{t_1} - \vec{e_1}$ and proceed similarly to deduce the number of chains of length $l$ for every $1 \le l \le p$.
+\end{proof}
+
+
+\input{sec/appendix_sections/appendix_c}

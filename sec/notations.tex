@@ -1,0 +1,93 @@
+
+
+\section{Preliminaries}\label{sec:prelims}
+
+
+\noindent\textbf{Boolean Formulas.} Let $V$ be a set of Boolean variables 
+and $\mathbb{B} = \{\top, \bot\}$. A Boolean formula $\varphi: \mathbb{B}^{V} 
+\longrightarrow \mathbb{B}$ is \textit{satisfiable} (SAT) if there exists an 
+assignment $\sigma \in \mathbb{B}^{V}$ such that $\varphi(\sigma) = \top$, 
+and \textit{unsatisfiable} (UNSAT) otherwise. A literal is a variable $x \in 
+V$ or its negation $\neg x$. A clause is a disjunction of literals $\ell_{1} 
+\lor \dots \lor \ell_{n}$. A formula in conjunctive normal form (CNF) is a 
+conjunction of clauses $\varphi = C_{1} \land \dots \land C_{m}$. We identify 
+clauses with their sets of literals and formulas with their sets of clauses, 
+writing $\ell \in C$ and $C \in \varphi$ accordingly.
+
+\noindent\textbf{Resolution Proofs.} A resolution proof of unsatisfiability 
+for a CNF formula $\varphi$ is a sequence of clauses terminating in the empty 
+clause $\bot$, where each clause is either from $\varphi$ or derived by 
+resolving two previous clauses. Given clauses $C = \ell_{1} \lor \dots \lor 
+\ell_{n} \lor x$ and $C' = \ell'_{1} \lor \dots \lor \ell'_{m} \lor \neg x$ 
+for some variable $x \in V$, their resolvent on $x$ is $C_{\text{res}} = 
+\ell_{1} \lor \dots \lor \ell_{n} \lor \ell'_{1} \lor \dots \lor \ell'_{m}$.
+
+A \textit{chained resolution} step of length $k$ specifies clauses $C_1, 
+\dots, C_{k+1}$ and pivot variables $x_1, \dots, x_k$. The chain is evaluated 
+left-to-right: $C_1$ resolves with $C_2$ on $x_1$ to produce an intermediate 
+clause, which then resolves with $C_3$ on $x_2$, and so forth until the final 
+resolvent is obtained. Modern proof formats such as DRAT \cite{WHH14} and LRAT 
+\cite{CHH+17} employ chained resolution to reduce proof size by avoiding explicit 
+representation of intermediate clauses.
+
+\noindent\textbf{Weakened Resolution.} A clause $C_{\text{wres}}$ is a 
+\textit{weakened resolvent} of clauses $C$ and $C'$ on variable $x$ if there 
+exist clauses $W$ and $W'$ such that
+\begin{linenomath}
+$$W \lor C \equiv C_{\text{wres}} \lor x, \qquad W' \lor C' \equiv 
+C_{\text{wres}} \lor \neg x$$
+\end{linenomath}
+Ordinary resolution is the special case where $W = W' = \bot$. Weakened 
+resolution proofs are sound and complete: they exist if and only if $\varphi$ 
+is unsatisfiable \cite{LAH+22}. We write $C \odot_{x} C'$ to denote a weakened 
+resolvent of $C$ and $C'$ on variable $x$, treating the operator as left 
+associative for chains: $C_{1} \odot_{x_{1}} C_{2} \odot_{x_{2}} C_{3} = 
+(C_{1} \odot_{x_{1}} C_{2}) \odot_{x_{2}} C_{3}$.
+
+\noindent\textbf{Zero-Knowledge Proofs.} An interactive proof protocol involves a prover $\mathcal{P}$ and a verifier $V$, together with a set of public parameters $\psi$ known to both $\mathcal{P}$ and $V$. The protocol proceeds by exchanging messages, after which $V$ probabilistically accepts or rejects a claim. The protocol is \textit{sound} if $V$ rejects false claims with high probability and \textit{complete} if $V$ accepts true claims with high probability. Often $\mathcal{P}$ possesses some private information, i.e., information not efficiently computable from $\psi$. A protocol is said to be \textit{zero knowledge} if $V$ learns nothing beyond the validity of the claim, as well as what is efficiently computable directly from $\psi$. To formalize this, we introduce the notion of a transcript. During each interaction between $V$ and $\mathcal{P}$, the prover sends a sequence of messages to $V$. This sequence is called the \emph{transcript} of the interaction and is denoted by $\langle V, \mathcal{P} \rangle$. Since both $V$ and $\mathcal{P}$ are probabilistic, the transcript $\langle \hat{V}, \mathcal{P} \rangle$ is itself a random variable. A malicious verifier $\hat{V}$, set out to learn $\mathcal{P}$'s secret, may interact with $\mathcal{P}$ many times. Hence, the additional power afforded to $\hat{V}$ through interaction with $\mathcal{P}$ is the ability to sample from the distribution of $\langle \hat{V}, \mathcal{P} \rangle$. Note also that the malicious verifier $\hat{V}$ need not follow the protocol, so long as $\mathcal{P}$ cannot tell. For example, the protocol may require that the verifier sample randomness independently and according to some distribution, but $\hat{V}$ may choose to generate randomness some other way -- in a way that may allow $\hat{V}$ to learn some patterns within $\mathcal{P}$'s private data. This motivates the following definition.
+\begin{definition}
+The protocol is \emph{zero-knowledge} if for every probabilistic 
+polynomial-time (PPT) verifier $\hat{V}$, there exists a PPT simulator $S(\psi)$ that produces transcripts with the same distribution as $\langle \hat{V}, \mathcal{P} \rangle$.
+\end{definition}
+We refer the reader to \cite{GMR85} for further details.
+
+\noindent\textbf{Polynomial Commitment Schemes.} A \textit{polynomial commitment scheme} (PCS) is a cryptographic primitive that allows a prover to commit to a polynomial $p(X) \in \F[X]$ and subsequently prove properties of that polynomial while keeping it hidden from the verifier. We refer the reader to \cite{thaler2022proofs} for a complete treatment, and restrict our attention to the particular VOLE-based PCS construction used by the \textsc{ZkUnsat} protocol. At a high-level, the VOLE-based PCS is a probabilistic protocol in which the prover begins with a polynomial $p(X) \in \F[X]$ and which ends with the verifier receiving a commitment $[p(X)]$ \cite{cryptoeprint:2021/076}.
+We present a formal model of the VOLE-based PCS which captures all of the relevant properties of the PCS. We later use this formalization to prove that the $k$-chain-\textsc{ZkUnsat} protocol is zero-knowledge.
+
+Let $\Omega_{V}$ and $\Omega_{P}$ denote the probability spaces over which the verifier and prover sample randomness, respectively. Let $\mathbb{P}$ be the probability measure on $\Omega_{P}$ and let $\Omega = \Omega_{P} \times \Omega_{V}$ be the product space. The implementation of the VOLE-based PCS used in \textsc{ZkUnsat} allows for polynomials of degree at most $d \in \mathbb{Z}_{+}$ for some fixed constant $d$. Let $\F_{d}[X]$ denote the set of polynomials over $\F$ of degree at most $d$. We define the random variable $\Omega \longrightarrow \mathcal{C}^{\F_{d}[X]}$ given by 
+\begin{linenomath}
+$$(\omega, p(X)) \mapsto [p(X)]_{\omega}$$    
+\end{linenomath}
+where $\mathcal{C}$ is a large, but finite set of commitment values. Note that any polynomial $p(X) \in \F_{d}[X]$ induces a random variable $[p(X)]: \Omega \longrightarrow \mathcal{C}$. If we additionally fix $\omega_{V} \in \Omega_{V}$ or $\omega_{P} \in \Omega_{P}$ we get random variables $[p(X)]_{(\omega_{V}, -)} : \Omega_{P} \longrightarrow \mathcal{C}$ or $[p(X)]_{(-, \omega_{P})} :\Omega_{V} \longrightarrow \mathcal{C}$ respectively. The VOLE-based scheme is \textit{hiding}, meaning that the value of $[p(X)]$ reveals nothing about the underlying polynomial. This can be formalized in our model as the statement that $[p(X)]_{(\omega_{V}, -)}$ is uniformly distributed. That is, for any $c \in \mathcal{C}$,
+\begin{linenomath}
+    $$\mathbb{P}([p(X)]_{(\omega_{V}, -)} = c) = \frac{1}{|\mathcal{C}|}$$
+\end{linenomath}
+Note that $\mathcal{P}$ may commit a sequence of polynomials $p_{1}(X), \dots, p_{m}(X) \in \F_{d}[X]$, and provided each commitment is constructed with fresh, independent, uniform randomness from $\Omega_{p}$, the resulting commitments will be indistinguishable from a randomly sampled sequence of elements from $\mathcal{C}$. 
+For convenience, let us define the random variable 
+\begin{linenomath}
+    $$[p_{1}(X), \dots, p_{m}(X)]: \Omega^{m} \longrightarrow \mathcal{C}^{m}$$
+\end{linenomath}
+by
+\begin{linenomath}
+$$[p_{1}(X), \dots, p_{m}(X)]_{\omega} = ([p_{1}(X)]_{\omega^{(1)}}, \dots, [p_{m}(X)]_{\omega^{(m)}})$$    
+\end{linenomath}
+where $\omega = (\omega^{(1)}, \dots, \omega^{(m)})$. 
+\begin{lemma}\label{Lemma: uniformity of commitments}
+    Fix $\omega_{V} \in \Omega_{V}^{m}$ and polynomials $p_{1}(X), \dots, p_{m}(X) \in \F_{d}[X]$. Then 
+    $[p_{1}(X), \dots, p_{m}(X)]$ is uniformly distributed. That is, 
+    \begin{linenomath}
+    $$\mathbb{P}^{m}([p_{1}(X), \dots, p_{m}(X)]_{(\omega_{V}, -)} = c) = \frac{1}{|\mathcal{C}|^{m}}$$    
+    \end{linenomath}
+    for any fixed $c \in \mathcal{C}^{m}$.
+\end{lemma}
+\begin{proof}
+    Since the event $[p_{1}(X), \dots, p_{m}(X)]_{(\omega_{V}, -)} = c$ is the product of the events $[p_{i}(X)]_{(\omega_{V}^{(i)}, -)} = c_{i}$ over all $i = 1, \dots, m$, by definition of the product measure,
+    \begin{linenomath}
+    $$\mathbb{P}^{m}([p_{1}(X), \dots, p_{m}(X)]_{(\omega_{V}, -)} = c) = \prod_{i = 1}^{m}\mathbb{P}([p_{i}(X)]_{(\omega_{V}^{(i)}, -)} = c_{i})$$    
+    \end{linenomath}
+    By definition of the VOLE-based PCS, each term in the product is equal to $|\mathcal{C}|^{-1}$ so the product is equal to $|\mathcal{C}|^{-m}$.
+\end{proof}
+The VOLE-based PCS is \textit{binding}, meaning the prover cannot, except with negligible probability, find two distinct polynomials that yield the same commitment \cite{cryptoeprint:2021/076}. We formalize this property as the statement that $[p(X)]_{(-, \omega_{P})}$ is uniformly distributed. It follows that $\mathcal{P}$, knowing $p(X)$ and $\omega_{P}$ but not the verifier's randomness $\omega_{V}$, learns nothing about the commitment stored by $V$. 
+This enables the prover to \textit{open} the commitment by revealing the underlying polynomial and the randomness $\omega_{p}$. Binding further ensures that we can speak of \textit{the} polynomial associated with a given commitment, since it is unique with overwhelming probability. The VOLE-based PCS has one additional relevant property. Suppose that the prover has committed polynomials $p_{1}(X), \dots, p_{m}(X)$. $\mathcal{P}$ can then probabilistically prove to the verifier, who holds the commitments, that the underlying polynomials satisfy some algebraic identity of interest. In particular, given commitments $[\phi(C_{wres})]$, $[\phi(C)]$, $[\phi(C')]$, $[\rho(x)]$, $[\rho(\neg x)]$, $[w]$ and $[w']$, the verifier can verify (or falsify) the claim that $C_{wres} = C \odot_{x} C'$.  We follow the convention of \cite{LAH+22} and abstract this as an ideal functionality: A sub-protocol that $V$ and $\mathcal{P}$ can run to establish the claim, while learning nothing other than the validity of the claim. \medskip
+
+\noindent\textbf{Zero-Knowledge RAM:} A \textit{Zero-Knowledge RAM} (\textsc{ZkRam}) is a cryptographic primitive that allows the verifier to store a set of polynomial commitments, and query entries at \textit{secret} index values, without learning either the index nor the value at that index \cite{LAH+22, FKL+21}. This notion of \textsc{ZkRam} is based on the VOLE-based PCS introduced above. Again, we formalize an abstracted model of the \textsc{ZkRam} having the properties needed for our purposes. A \textsc{ZkRam} is an object $R$ stored by the verifier, which supports two operations. First, the verifier can add a new commitment $[p(X)]$ to $R$. We will write $p(X) \in R$ if any commitment of $p(X)$ has been added to $R$. Second, given a commitment $[p(X)]$, the verifier can probabilistically check whether $p(X) \in R$. Both operations are interactive proofs and are treated as ideal functionalities.

@@ -1,0 +1,113 @@
+\subsection{Deriving a Peak Memory Estimator}\label{sec:estimator-details}
+
+While \textsc{ZkUnsat} provides reliable runtime estimates, no comparable prediction exists for its peak memory consumption. We address this gap by analyzing the implementation and deriving a lightweight heuristic $E_m$, that allows a user to predict, before committing to a full protocol execution, whether a given normalized proof will fit within a memory budget. The estimator depends on the proof parameters $|\varphi|$ (the number of input clauses), $|\pi|$ (the number of chains in the normalized proof), $k$ (the chain length), and the largest clause degree $d$, together with two \textsc{ZkUnsat} configuration constants: the \textsc{ZkRam} index bit-width $I$ (so the maximum table size is $2^{I-1}$) and the consistency-check batch size $c_{\varphi}$, detailed below.
+
+%%%%%%%%%%%%%%%%%%%%%% Ethan Verion Start
+
+
+%We hypothesize that the peak memory is heavily influenced by the number of clauses committed to the \textsc{ZkRam}, as well as the substantial intermediate data structures allocated during accesses to the \textsc{ZkRam}. In this subsection, we analyze the \textsc{ZkUnsat} implementation and derive an estimation heuristic of the peak memory usage. Such a heuristic illuminates the effectiveness of our optimization and will aid the development of future optimizations.
+
+%%%%%%%%%%%%%%%%%%%%% Ethan Version End
+
+
+% While \textsc{ZkUnsat} provides reliable runtime estimates, predicting the protocol's peak memory usage remains lacking. We hypothesize that the peak memory footprint is heavily influenced by the combined size of the existing variables residing in the \textsc{ZkRam} and the substantial intermediate data structures allocated during the \texttt{check()} that is called periodically for a configured number of accesses to the \textsc{ZkRam}. 
+
+% To capture this scaling behavior, we introduce a heuristic estimator, $E_m$ (detailed in Appendix \ref{sec:estimator-details}).
+
+% $$E_m := \begin{cases}
+% (c+c_f)(2(I)+133+d(6)) & \text{if }z_c \ge 1\\
+% (c+r(k+2))*(2(I)+133+d(6)) & \text{otherwise}
+% \end{cases}$$
+
+%%%%%%%%%%%%%%%%%%%%%% Ethan Verion Start
+
+% The implementation of $\textsc{ZkUnsat}$ makes a few noteworthy optimizations. Although verifying each weakened resolution step requires verifying that both parent clauses already exist within the \textsc{ZkRam}, those calls are batched for efficiency reasons. Let $c_{\varphi}$ (set to $2|\varphi|$ by default in \textsc{ZkUnsat}) denote the batch size for an input formula $\varphi$. Let $2^{(I-1)}$ be the maximum size size of the \textsc{ZkRam} and $d$ the size of the largest clause in the proof. The estimator we construct depends only on the values of $c_{\varphi}, I, d$ together with $|\varphi|, |\pi|, k$, all of which are available before running the protocol.
+
+%%%%%%%%%%%%%%%%%%%%% Ethan Version End
+
+%%%%%%%%%%%%%%%%%%%%% Ashwin new version
+
+\noindent\textbf{Batched Consistency Checks.} The \textsc{ZkRam} maintains an \emph{access record} that is initialized with the $|\varphi|$ input clauses. Every time a clause is subsequently retrieved, the clause and its index are appended to this log. To amortize the cost of verifying the log's consistency, the implementation does not check after every access. Instead, it executes a \texttt{check()} routine that sorts the accumulated record entries, verifies that every accessed index maps to the correct clause, and then truncates the record back to its initial size $|\varphi|$. The routine is invoked automatically once every $c_{\varphi}$ accesses, where $c_{\varphi} = 2|\varphi|$ by default.
+
+% Here, $c$ is the total number of input clauses and chains, $c_f$ is the configured number of accesses to the \textsc{ZkRam} that triggers a \texttt{check()} call (set to $2c$ by default in \textsc{ZkUnsat}), $I$ is the bit-width of the clause indices (\texttt{index\_sz}) in the \textsc{ZkRam}, and $d$ is the degree of the polynomials representing the clauses. The variable $z_c$ denotes the total number of access-driven \texttt{check()} calls, which depends on the number of weakened resolution chains $r$ and the chosen chain bound $k$.
+
+% Crucially, we note that $E_m$ can be computed by parsing the proof and applying explicit \textsc{ZkUnsat} constants, such as \texttt{index\_sz} and the frequency of \texttt{check()} invocations.
+
+% We define the following parameters to estimate the peak memory usage of the \textsc{ZkRam}'s consistency check function, \texttt{check()}, in \textsc{ZkUnsat}. We restrict our estimation to the large \texttt{vector<>} objects involved in this function. 
+% \begin{align*}
+%     \intertext{Proof parameters:}
+%     c &: \text{Number of chains in the proof + number of input clauses.}\\
+%     k &: \text{k value chosen for k-Chain-\textsc{ZkUnsat}.} \\
+%     r &: \text{Number of weakened resolution chains in the proof.} \\
+%     d &: \text{Degree of polynomials used to represent clauses.} \\
+%     \intertext{\textsc{ZkUnsat} parameters:}
+%     I &: \text{Bit width of the \texttt{emp-tool} \cite{emp-toolkit} \texttt{Integer} objects (\texttt{index\_sz})} \\
+%     c_f &: \text{Consistency check frequency in the \textsc{ZkRam}. (\#accesses per \texttt{check()} call)}\\
+% \end{align*}
+% When the \textsc{ZkRam} is initialized, its access record is loaded with all the input clauses, the final clause for each chain in the proof, and \texttt{Integer} objects to index each clause in the record. Retrieving an element from the \textsc{ZkRam} updates the access record to hold one more clause and \texttt{Integer} object. The \texttt{check()} function is automatically called when $c+c_f$ clauses are in the access record, or when the protocol is completed. The access record is resized to hold just $c$ clauses and \texttt{Integer} objects at the end of the \texttt{check()} function. 
+
+% The number of accesses for a given proof is precisely
+% $$z_a = (k+2)r$$
+% Therefore, the number of access driven \texttt{check()} calls is 
+% $$z_c = \Bigg\lfloor\Bigg(\frac{(k+2)  r} {(c_f)}\Bigg)\Bigg\rfloor$$
+% At the time of an access driven \texttt{check()} call, the \textsc{ZkRam}'s access record holds $(c+c_f)$ clauses and \texttt{Integer} objects. The size of a clause object in \textsc{ZkUnsat} is $d(2.5)(128)$ bits, and the size of an \texttt{Integer} object is $I\cdot(128)$ bits. \todo{Too complex?}
+
+%%%%%%%%%%%%%%%%%%%% Ethan Version Start
+
+% The implementation of the \textsc{ZkRam} stores an \textit{access record}, that gets appended with the clause and the index of the clause being accessed. The total number of \textsc{ZkRam} accesses per resolutions chain in a normalized proof is $(k + 2)\cdot|\pi|$ (2 accesses for the first resolution step, $k-1$ accesses for every subsequent access, and finally one more access to \textsc{ZkRam} to assert that the clause in the \textsc{ZkRam} for this chain is the clause resulting from the resolution chain) so the total checks is
+% $A = \left\lfloor \frac{(k+2) \cdot |\pi|}{c_{\varphi}} \right\rfloor$. \todo{A is a bad name}
+
+%%%%%%%%%%%%%%%%%%% Ethan Version End
+
+%%%%%%%%%%%%%%%%%%% Ashwin new Version Start
+
+\noindent\textbf{Counting Accesses and Checks.} In $k$-Chain-\textsc{ZkUnsat}, each normalized chain triggers $(k+2)$ \textsc{ZkRam} accesses: one for each of the $k+1$ clauses in the chain, plus one final access to assert that the resulting clause matches the entry stored in the \textsc{ZkRam}. Over all $|\pi|$ chains, the total number of accesses is $(k+2)\cdot|\pi|$, and the number of access-triggered \texttt{check()} invocations is
+$N_{\mathsf{chk}} =\left\lfloor \frac{(k+2) \cdot |\pi|}{c_{\varphi}} \right\rfloor$.
+
+%%%%%%%%%%%%%%%%%%% Ashwin new Version End
+
+\begin{table}[t]
+    \centering
+    \renewcommand{\arraystretch}{1.2}
+    \begin{tabular}{@{} l l @{}}
+        \toprule
+        \textbf{Data Structure} & \textbf{Size (in bits)} \\
+        \midrule
+        \texttt{sorted\_clear\_access}   & $(n)(64 + 64d)$ \\
+        \texttt{clear\_access\_record}   & $(n)(64 + 64d)$ \\
+        \addlinespace
+        \texttt{access\_record} (index)  & $(n)(128I)$ \\
+        \texttt{access\_record} (clause) & $(n)(d(128\cdot 2+64))$\\
+        \texttt{sorted\_index}           & $(n)(128I)$ \\
+        \texttt{sorted\_clause}          & $(n)(d(128\cdot 2+64))$\\
+        \addlinespace
+        \texttt{HRecord}                 & $(n)(128)$ \\
+        \texttt{HRecord\_mac}            & $(n)(128)$ \\
+        \texttt{sorted\_HRecord}         & $(n)(128)$ \\
+        \texttt{sorted\_HRecord\_mac}    & $(n)(128)$ \\
+        \addlinespace
+        \texttt{sorted\_hash\_value}     & $(n)(128^2)$ \\
+        \bottomrule
+    \end{tabular}
+    \caption{Largest data structures allocated during \texttt{check()}, where $n$ denotes the number of entries in the access record at invocation time.}
+    \label{tab:zkram_data_structures}
+\end{table}
+
+Table~\ref{tab:zkram_data_structures} details the size of the primary data structures allocated during this operation. By summing the bit-sizes from Table~\ref{tab:zkram_data_structures} and converting the total to 128-bit blocks (a standard metric for emp-tool \cite{emp-toolkit} structures), we arrive at our peak memory estimator. We must account for two scenarios: if $N_{\mathsf{chk}} \ge 1$, peak memory occurs during an intermediate \texttt{check()} with exactly $|\varphi|+c_{\varphi}$ elements, and if $N_{\mathsf{chk}} = 0$, the number of accesses never reaches the consistency-check batch size $c_{\varphi}$, and the sole \texttt{check()} occurs at the end of the protocol with $|\varphi| + (k+2)\cdot|\pi|$ elements. Therefore, the peak memory usage in 128-bit blocks is:
+
+$$\boxed{E_m = \begin{cases}
+(|\varphi|+c_{\varphi})\cdot(2I+133+6d) & \text{if } N_{\mathsf{chk}} \ge 1 \\
+(|\varphi|+|\pi|(k+2))\cdot(2I+133+6d) & \text{otherwise}
+\end{cases}}$$
+
+We emphasize that $E_m$ is an implementation-level heuristic tied to the current \textsc{ZkUnsat} codebase, not a fundamental bound on the memory requirements of zero-knowledge UNSAT certification. Changes to the \textsc{ZkRam}'s batching strategy or internal data structures would require re-deriving the estimator. Nevertheless, $E_m$ serves a  concrete and practical role: it allows us to predict, before committing to a full protocol execution, whether a given (instance, $k$) pair will fit within a memory budget.
+
+% When the \textsc{ZkRam} is initialized, its access record is loaded with all input clauses, the final clause for each chain in the proof, and \texttt{Integer} objects to index each clause. Retrieving an element from the \textsc{ZkRam} updates the access record to hold one additional clause and \texttt{Integer} object. 
+
+% The \texttt{check()} function is triggered automatically when $c+c_f$ clauses reside in the access record, or when the protocol completes. At the end of a \texttt{check()} execution, the access record is resized to hold just $c$ clauses and \texttt{Integer} objects. Because the number of accesses for a given proof is precisely $z_a = (k+2)r$, the total number of access-driven \texttt{check()} calls is:
+% $$z_c = \left\lfloor \frac{(k+2)r}{c_f} \right\rfloor$$
+
+% At the time of an access-driven \texttt{check()} call, the \textsc{ZkRam}'s access record holds $(c+c_f)$ clauses and \texttt{Integer} objects. Table~\ref{tab:zkram_data_structures} details the size of the primary data structures allocated during this operation.
+
+
+% $$E_t = z_c\cdot ((c+c_f) d) + (((((k+2)r) \mod (c_f)) + c) \cdot d)$$

@@ -1,0 +1,16 @@
+\section{Conclusion}\label{sec:conclusion}
+We presented $k$-Chain-\textsc{ZkUnsat}, an approach to scaling zero-knowledge
+certification of Boolean formula unsatisfiability.
+Our analysis showed that proof unfolding---expanding chained resolution steps
+into binary resolution sequences---is the main source of memory overhead in
+\textsc{ZkUnsat}, a finding we confirmed via the Var-Chain variant.
+To fix this without losing zero-knowledge guarantees, we introduced a
+normalization algorithm that rewrites any chained resolution proof so that
+every chain has length exactly $k$, and proved that the resulting protocol
+reveals nothing beyond the number of proof lines and the public parameter $k$.
+On the SAT 2002 benchmarks, $k = 16$ certifies roughly 62\% more instances
+than baseline \textsc{ZkUnsat}, and for an equivalent number of certified instances, 
+keeps peak prover memory below 25\% of what the baseline requires---moving the bottleneck from memory to runtime.
+We also developed a peak memory estimator $E_m$ that achieves $R^2 = 0.9984$,
+giving practitioners a simple way to predict whether an instance will fit in
+memory before running the full protocol.

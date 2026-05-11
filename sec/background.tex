@@ -1,0 +1,87 @@
+\section{Related Work}\label{sec:background}
+
+To provide a broader context for our work, we first briefly discuss the evolution of certification in the SAT community and then focus on recent efforts on zero-knowledge certification. 
+
+
+\subsection{UNSAT Proof Formats}
+The development of UNSAT proof formats has been a sustained effort in 
+the SAT community~\cite{GN03,G08,WHH14,CHH+17,BCH22}, driven by two
+complementary goals: minimizing proof-generation overhead on solvers, 
+and enabling checkers to verify certificates efficiently.
+Resolution proofs~\cite{ZM03} were the first independently checkable
+certificates for SAT solvers. RUP (Reverse Unit Propagation)~\cite{GN03,G08} simplified proof generation
+by allowing solvers to emit derived clauses without explicit resolution
+chains, delegating justification reconstruction to the checker via unit
+propagation.
+The RAT (Resolution Asymmetric Tautology) property~\cite{JHB12} extended
+this to clauses not logically implied by the formula, and the \texttt{RAT}
+format~\cite{HHW13} enabled solvers to emit and justify such clauses.
+DRAT~\cite{WHH14} augmented RAT with clause deletion, allowing solvers 
+to signal when learned clauses are no longer needed; the accompanying
+DRAT-trim tool reduced proof size by eliminating clauses irrelevant to 
+the final refutation.
+% The DRAT format augmented the RAT format with clause deletion steps, enabling solvers to signal when learned clauses are no longer needed to derive a contradiction, and the DRAT-trim tool eliminated clauses that played no role in the final refutation, dramatically reducing proof size and making verification by formally verified checkers significantly more efficient. However, since the DRAT proof format lacked hints, 
+GRIT~\cite{CMS17} introduced efficient certified resolution proof checking by providing clause indices as hints, and allowing clause deletion, enabling verification in time proportional to the hint annotations rather than requiring expensive unit clause searches. Finally, LRAT \cite{CHH+17} built on GRIT's hint-based approach, extending it to the RAT proof system and enabling an efficient formally verified proof checker, implemented in ACL2.  These combined efforts have led to faster LRAT checking than solving \cite{PFB23} with CaDiCaL \cite{BFF+24}, striking a balance between efficient proof generation by the SAT solver and efficient verification by the proof checker. The striking improvements in proof checking are a core motivation of our work as we seek to achieve similar improvements for proof checking with zero-knowledge. 
+
+\subsection{Zero-Knowledge UNSAT Certification}
+
+Let $\varphi$ be a CNF formula and $\pi$ a chained weakened resolution
+proof of its unsatisfiability.
+Luo et al.\ introduced \textsc{ZkUnsat}~\cite{LAH+22}, an interactive
+proof protocol in which a prover $\mathcal{P}$ holding $\pi$ convinces
+a verifier $\mathcal{V}$ that $\varphi$ is unsatisfiable.
+When $\pi$ is fully unfolded prior to execution, the protocol is
+zero-knowledge: $\mathcal{V}$ learns nothing beyond the existence of a
+weakened resolution proof, the length of the unfolded proof, and the size of the largest clause appearing in any step of the proof.
+
+\textsc{ZkUnsat} encodes clauses as polynomials over a finite field
+$\mathbb{F}$.
+Luo et al.\ construct an encoding $\phi$ of clauses into the set of polynomials
+$\mathbb{F}_{d}[X]$ where $d \in \mathbb{Z}_{+}$ is the size of the largest clause appearing in the proof. The encoding is such that verifying $C_{\text{wres}} = C \odot_{x} C'$
+reduces to checking algebraic identities involving $\phi(C)$, $\phi(C')$,
+$\phi(x)$, and two witness polynomials $w, w'$.
+For a PCS $[-]$ and a clause $C$, we write $[C] := [\phi(C)]$.
+We refer the reader to~\cite{LAH+22} for a complete treatment of $\phi$.
+
+The protocol is built on $\phi$, the VOLE-based PCS, and a \textsc{ZkRam} $R$, and proceeds
+in three stages.
+
+\medskip
+\noindent\textbf{Init.}
+$\mathcal{P}$ commits each clause $C \in \varphi$ and sends $[C]$ to
+$\mathcal{V}$, who appends each commitment to $R$.
+To prevent $\mathcal{P}$ from committing clauses outside $\varphi$,
+$\mathcal{P}$ opens every commitment by revealing the randomness used.
+
+\medskip
+\noindent\textbf{Derive.}
+Let $(C_1, \dots, C_m)$ be a chain in $\pi$ with pivots
+$x_1, \dots, x_{m-1}$.
+Define partial weak resolvents
+\begin{linenomath}
+$$C^s_{\text{wres}} = C_1 \odot_{x_1} \cdots \odot_{x_{s-1}} C_s,
+\qquad s = 1, \dots, m.$$
+\end{linenomath}
+$\mathcal{P}$ commits $[C_1]$ and $\mathcal{V}$ verifies $C_1 \in R$.
+For $s = 2, \dots, m$, $\mathcal{P}$ commits $[C^s_{\text{wres}}]$,
+$[C_s]$, and $[x_{s-1}]$; given $[C^{s-1}_{\text{wres}}]$ from the
+previous step, $\mathcal{V}$ checks $C_s \in R$ and
+$C^s_{\text{wres}} = C^{s-1}_{\text{wres}} \odot_{x_{s-1}} C_s$.
+Upon accepting $[C^m_{\text{wres}}]$, $\mathcal{V}$ appends it to $R$.
+This step repeats for every chain in $\pi$.
+
+\medskip
+\noindent\textbf{Verify.}
+$\mathcal{P}$ commits $[\bot]$ and demonstrates $\bot \in R$.
+To prevent a cheating prover from substituting a non-empty clause,
+$\mathcal{P}$ opens the commitment.
+
+\medskip\noindent
+Both $\mathcal{P}$ and $\mathcal{V}$ sample fresh, independent randomness
+for each commitment throughout the protocol. Note that $|\pi|$ is revealed as it is the number of iterations in the derive step, and that the size $d$ of the largest clause is revealed as part of the specification of the PCS.
+
+
+% \todo{This does not look good placed here}
+% ZK-ProVer~\cite{WKL+26} presents a non-interactive zero-knowledge protocol for program verification that provides an end-to-end pipeline from program to SAT formula to proof verification, hiding the program throughout. 
+
+% Their PLONKish-based encoding of resolution proofs achieves verification time independent of clause width technique. In this work, we focus on improving the scalability of the interactive ZKUNSAT protocol, which remains the most mature implementation for zero-knowledge UNSAT certification of public boolean formulas. In prior work~\cite{KLM+26}, we improve the efficiency of ZKUNSAT by revealing additional information through the public parameters such as the partitioning of the resolution proof into multiple clause width buckets. Here, we take a different approach -- our public parameters are incomparable to, rather than strictly more revealing than, those of \textsc{ZkUnsat}.
