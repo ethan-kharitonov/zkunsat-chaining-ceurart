@@ -1,0 +1,126 @@
+\documentclass[]{ceurart}
+
+\sloppy
+
+\usepackage{listings}
+\lstset{breaklines=true}
+
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage[noend]{algpseudocode}
+\usepackage{mathtools}
+\usepackage{fancyvrb}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\usepackage{subcaption}
+\usepackage[normalem]{ulem}
+
+% Compatibility: linenomath from lineno (used by LIPIcs)
+\newenvironment{linenomath}{}{}
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\usepackage{hyperxmp}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  filecolor=magenta,
+  urlcolor=blue,
+  citecolor=blue,
+  pdftitle={Scaling Zero Knowledge UNSAT Verification via Normalized Chaining},
+  pdfauthor={Ashwin Karthikeyan, Ethan Kharitonov, Kuldeep S. Meel, Anwar Hithnawi},
+  pdfcopyright={Copyright 2026 for this paper by its authors. Use permitted under Creative Commons License Attribution 4.0 International (CC BY 4.0).},
+  pdflicenseurl={https://creativecommons.org/licenses/by/4.0},
+  pdfpublication={CEUR Workshop Proceedings},
+  pdfissn={1613-0073},
+}
+\usepackage{cleveref}
+
+\newcommand\todo[1]{\textcolor{red}{#1}}
+\newcommand{\add}[1]{{\color{blue}#1}}
+\newcommand{\delete}[1]{{\color{blue}\sout{#1}}}
+\newcommand{\replace}[2]{\delete{#1}\add{\, #2}}
+
+\DeclareMathOperator{\F}{\mathbb{F}}
+
+\begin{document}
+
+\copyrightyear{2026}
+\copyrightclause{Copyright for this paper by its authors.
+  Use permitted under Creative Commons License Attribution 4.0
+  International (CC BY 4.0).}
+
+\conference{PoS'26: 17th Pragmatics of SAT International Workshop, July 19, 2026, Lisbon, Portugal}
+
+\title{Scaling Zero Knowledge UNSAT Verification via Normalized Chaining}
+
+\tnotemark[1]
+\tnotetext[1]{This paper was reviewed by the SAT 2026 program committee.}
+
+\author[1]{Ashwin Karthikeyan}[%
+orcid=0000-0001-6610-9701,
+email=ashwin.karthikeyan@mail.utoronto.ca,
+url=https://pps-lab.com/people/ashwinkarthikeyan/,
+]
+
+\author[2]{Ethan Kharitonov}[%
+orcid=0009-0008-4829-9829,
+email=ethan.kharitonov@gmail.com,
+]
+
+\author[3,1]{Kuldeep S. Meel}[%
+email=meel@cs.toronto.edu,
+]
+
+\author[1]{Anwar Hithnawi}[%
+orcid=0009-0000-5603-1031,
+email=ahithnawi@cs.toronto.edu,
+url=https://pps-lab.com/people/anwarhithnawi/,
+]
+
+\address[1]{University of Toronto, Canada}
+\address[2]{Independent, Canada}
+\address[3]{Georgia Institute of Technology, USA}
+
+\begin{abstract}
+Proofs of UNSAT are a standard primitive in formal verification and software assurance. In many real-world settings, the proof itself encodes proprietary or security-sensitive information, making public disclosure undesirable. Zero-knowledge certification of UNSAT addresses this tension: it enables a prover to convince a verifier that no satisfying assignment exists, without revealing anything about the underlying proof beyond its validity. Luo et al.\ recently introduced \textsc{ZkUnsat}, a protocol that achieves this goal by proving the validity of a weakened resolution proof in zero knowledge. \textsc{ZkUnsat} demonstrates the feasibility of zero-knowledge certification; however, its scalability to larger, real-world instances is constrained by substantial prover memory overhead, limiting its real-world applicability.
+
+Motivated by advances in UNSAT proof formats such as LRAT, which enable efficient plain-text verification, we present a preprocessing technique that improves the efficiency of \textsc{ZkUnsat} without introducing additional leakage. Our approach normalizes the proof so that each derived clause is justified by a resolution chain of fixed public length $k$. This eliminates chain-length leakage and reduces prover memory usage. With $k = 16$, our method certifies roughly $62\%$ more instances than baseline \textsc{ZkUnsat} on the SAT 2002 competition benchmarks. Furthermore, for an equivalent number of certified instances, the memory footprint drops to under $25\%$ of that required by the baseline.
+\end{abstract}
+
+\begin{keywords}
+  Proofs of UNSAT \sep
+  Zero Knowledge Proofs \sep
+  \textsc{ZkUnsat} \sep
+  Proof Checking
+\end{keywords}
+
+\maketitle
+\hypersetup{pdfkeywords={Proofs of UNSAT, Zero Knowledge Proofs, ZkUnsat, Proof Checking}}
+
+\input{sec/intro}
+\input{sec/notations}
+\input{sec/background}
+\input{sec/observations}
+\input{sec/evaluation}
+\input{sec/conclusion}
+
+\section*{Declaration on Generative AI}
+During the preparation of this work, the authors used Claude and ChatGPT in order to: Grammar and spelling check. After using these tools/services, the authors reviewed and edited the content as needed and take full responsibility for the publication's content.
+
+\bibliography{bib}
+
+\end{document}

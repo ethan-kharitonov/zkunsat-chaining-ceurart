@@ -26,6 +26,8 @@ Since \textsc{ZkUnsat} fixes the bit-width used to represent clause indices via 
 
 \begin{table}[t]
     \centering
+    \caption{Performance of different variants of \textsc{ZkUnsat} on the SAT 2002 competition benchmarks (timeout: 25,000\,s; virtual memory limit per prover and verifier process: 32\,GB; \texttt{index\_sz}=22).}
+    \label{tab:summary-25000s}
     \begin{tabular}{ccccc}
       \toprule
       \textbf{Variant} & \textbf{Verified} & \textbf{Aborts (OOM)} & \textbf{Timeouts} \\
@@ -39,8 +41,6 @@ Since \textsc{ZkUnsat} fixes the bit-width used to represent clause indices via 
       % Var-Chain+inline-\textsc{ZkUnsat} & 282 & 81 & 147 & 0 \\
       \bottomrule
     \end{tabular}
-    \caption{Performance of different variants of \textsc{ZkUnsat} on the SAT 2002 competition benchmarks (timeout: 25,000\,s; virtual memory limit per prover and verifier process: 32\,GB; \texttt{index\_sz}=22).}
-    \label{tab:summary-25000s}
 \end{table}
 
 \subsection{Results}\label{sec:results}
